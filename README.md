@@ -35,7 +35,7 @@ This will create a `Deployment` event. |
 | `entitySearch`     | no       | -              | Specify the entity to associate with the change tracking event via query.                                                                                                                                  |
 | `featureFlagId`    | no       | -              | When category is `Feature Flag`, the ID of the feature flag associated with the change event. This is required if the category is "Feature Flag".                                                          |
 | `groupid`          | no       | -              | A group ID for the change event to link to other change events.                                                                                                                                            |
-| `region`           | no       | `US`           | The region of your New Relic account. Default: `US`                                                                                                                                                        |
+| `region`           | no       | `US`           | The region of your New Relic account (`US`, `EU` or `JP`). Default: `US`                                                                                                                                                       |
 | `shortDescription` | no       | -              | This field allows you to add your own context to help you quickly identify the change events sent to our system.                                                                                           |
 | `timestamp`        | no       | -              | The start time of the change tracking event as the number of milliseconds since the Unix epoch. Defaults to now.                                                                                           |
 | `type`             | no       | -              | The type of the change event. For a list of supported types, [view our docs](https://docs.newrelic.com/docs/change-tracking/change-tracking-events/#supported-types)                                       |
@@ -55,7 +55,7 @@ This will create a `Deployment` event. |
 | `description`    | no       | -              | A high-level description of this deployment, visible in the Overview page and on the Deployments page when you select an individual deployment. |
 | `groupid`        | no       | -              | A group ID for the deployment to link to other deployments.                                                                                     |
 | `guid`           | yes      | -              | The entity GUID to apply the deployment marker.                                                                                                 |
-| `region`         | no       | `US`           | The region of your New Relic account. Default: `US`                                                                                             |
+| `region`         | no       | `US`           | The region of your New Relic account (`US`, `EU` or `JP`). Default: `US`                                                                                            |
 | `user`           | no       | `github.actor` | A username to associate with the deployment, visible in the Overview page and on the Deployments page.                                          |
 | `version`        | yes      | -              | Metadata to apply to the deployment marker - e.g. the latest release tag                                                                        ||
 
