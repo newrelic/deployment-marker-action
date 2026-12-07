@@ -17,7 +17,7 @@ inputs:
     description: 'Custom version information to add to the deployment marker - e.g. the latest tag.'
     required: false
   region:
-    description: 'The geographical region for your New Relic account - US or EU. Default: US'
+    description: 'The geographical region for your New Relic account - US, EU or JP. Default: US'
     required: false
     default: US
   description:
