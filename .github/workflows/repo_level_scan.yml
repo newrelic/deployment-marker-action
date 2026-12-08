@@ -1,0 +1,109 @@
+name: 'Security Scans'
+
+on:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    # Daily; dp-ci-autopilot staggers the minute and hour per repository
+    - cron: "13 13 * * *"
+
+permissions: {}
+
+jobs:
+  # ==========================================
+  # FILESYSTEM SCAN (Local Repo Scan)
+  # ==========================================
+  trivy_fs_scan:
+    name: Trivy Filesystem Scan
+    # Fork PRs get a read-only token and cannot upload SARIF
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read   # upload-sarif reads the run in private repositories
+      contents: read
+      security-events: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Run Trivy filesystem scan
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          ignore-unfixed: true
+          severity: 'HIGH,CRITICAL'
+          limit-severities-for-sarif: true   # SARIF ignores `severity` without this
+          format: 'sarif'
+          output: 'trivy-fs-results.sarif'
+        env:
+          TRIVY_DB_REPOSITORY: public.ecr.aws/aquasecurity/trivy-db
+          TRIVY_JAVA_DB_REPOSITORY: public.ecr.aws/aquasecurity/trivy-java-db
+
+      - name: Upload Trivy filesystem results to GitHub Security
+        if: always() && hashFiles('trivy-fs-results.sarif') != ''
+        uses: github/codeql-action/upload-sarif@24c54180a607b1449ed407dd24f251e4e9147c8d # v4
+        with:
+          sarif_file: 'trivy-fs-results.sarif'
+          category: 'trivy-fs'
+
+  # ==========================================
+  # BUILD & PUSH DOCKER IMAGE
+  # ==========================================
+  build:
+    name: 'Build and Push Docker Image'
+    # Fork PRs get a read-only token and cannot push to GHCR
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image-name: ${{ steps.set-image-name.outputs.image-name }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Log in to GHCR
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set image name output
+        id: set-image-name
+        # GHCR requires lowercase repository names
+        run: echo "image-name=ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: ./Dockerfile
+          push: true
+          tags: ${{ steps.set-image-name.outputs.image-name }}
+
+  # ==========================================
+  # SCAN THE IMAGE BUILT FROM THIS COMMIT
+  # ==========================================
+  scan-build:
+    name: 'Scan Built Image'
+    needs: build
+    permissions:
+      actions: read
+      contents: read
+      packages: read
+      security-events: write
+    # Pinned to a commit SHA of newrelic/.github, never @main
+    uses: newrelic/.github/.github/workflows/org-level-vulnerability-scan.yml@6f1876845223523e50ab64ee1dd5c1a6414f107e
+    with:
+      image-name: ${{ needs.build.outputs.image-name }}
+      scan-name: deployment-marker-action-build
+      fail-on-findings: true
+    secrets:
+      TEAM_SLACK_WEBHOOK_URL: ${{ secrets.TEAM_SLACK_WEBHOOK_URL }}
